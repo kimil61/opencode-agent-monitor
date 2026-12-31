@@ -1,0 +1,11 @@
+node_modules/
+.local/
+coverage/
+dist/
+*.log
+*.tgz
+.env*
+.opencode/
+opencode.json*
+.DS_Store
+Thumbs.db

@@ -8,9 +8,19 @@ Agent Monitor는 OpenCode Desktop(Rune)에서 현재 세션의 하위 에이전�
 
 설치된 Desktop에서 모의 세션을 렌더링한 화면입니다. [라이트 테마 보기](assets/screenshots/light.png)
 
+## GitHub에서 설치
+
+기존에 로컬 경로로 설치했다면 중복 등록을 피하려고 해당 항목을 먼저 제거하세요.
+
+~~~sh
+opencode plugin add github:kimil61/opencode-agent-monitor#v0.1.0-alpha.1
+~~~
+
+Desktop에서 읽기 전용 권한을 확인하고 활성화하세요. 세션에서 **Ctrl+Shift+P**를 누르고 **Agent Monitor**를 검색하세요.
+
 ## 호환성
 
-`0.1.0-alpha.1`은 실험 단계인 Rune GUI 계약 `1.22`를 대상으로 합니다. Windows용 Desktop 2.7.0의 헤드리스 렌더러에서 13개 시나리오가 통과했습니다. 격리 환경에서 승인 화면까지 확인했습니다. 개인 프로필에서의 활성화와 실제 모델의 실시간 작업 관찰은 남아 있습니다. 자세한 범위는 [검증 기록](docs/verification.md)과 [호환성 메모](docs/compatibility.md)를 참고하세요.
+`0.1.0-alpha.1`은 실험 단계인 Rune GUI 계약 `1.22`를 대상으로 합니다. Windows용 Desktop 2.7.0의 헤드리스 렌더러에서 13개 시나리오가 통과했습니다. 격리 환경에서 승인 화면까지 확인했습니다. 개발용 패널에서 실제 하위 에이전트의 실행 및 완료 상태도 확인했습니다. 개인 프로필 활성화는 미확인입니다. 자세한 범위는 [검증 기록](docs/verification.md)과 [호환성 메모](docs/compatibility.md)를 참고하세요.
 
 ## 프로젝트에 설치
 

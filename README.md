@@ -8,9 +8,19 @@ Agent Monitor is a read-only side panel for following the current session’s su
 
 The screenshots show synthetic sessions. [View the light theme](assets/screenshots/light.png).
 
+## Install from GitHub
+
+If you installed a local copy, remove its entry first to avoid duplicate registrations.
+
+~~~sh
+opencode plugin add github:kimil61/opencode-agent-monitor#v0.1.0-alpha.1
+~~~
+
+Review the read-only access prompt in Desktop. Open a session, press **Ctrl+Shift+P** and search for **Agent Monitor**.
+
 ## Compatibility
 
-`0.1.0-alpha.1` targets the experimental Rune GUI contract `1.22`. The installed Windows 2.7.0 renderer passed 13 headless scenarios. The approval prompt was checked in isolation. Normal activation in a personal profile and observation of a live model run are pending. See the [verification record](docs/verification.md) and [compatibility notes](docs/compatibility.md).
+`0.1.0-alpha.1` targets the experimental Rune GUI contract `1.22`. The installed Windows 2.7.0 renderer passed 13 headless scenarios. The approval prompt was checked in isolation. The development panel also displayed a real subagent running and completed. Personal profile activation is unverified. See the [verification record](docs/verification.md) and [compatibility notes](docs/compatibility.md).
 
 ## Install for one project
 

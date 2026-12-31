@@ -1,14 +1,45 @@
 {
-  "name": "opencode-agent-monitor",
+  "name": "@kimil61/opencode-agent-monitor",
   "version": "0.1.0-alpha.1",
   "description": "Real-time subagent monitoring for OpenCode Desktop.",
   "license": "MIT",
   "type": "module",
-  "exports": { "./gui-experimental": "./gui/plugin.toml" },
-  "files": ["gui", "README.ko.md", "CHANGELOG.md"],
-  "scripts": { "check": "tsc --noEmit", "test": "bun test" },
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "gui",
+    "README.ko.md",
+    "CHANGELOG.md",
+    "assets/screenshots",
+    "docs",
+    "CONTRIBUTING.md"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
   "devDependencies": {
     "@opencode/plugin": "2.7.0",
     "typescript": "5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kimil61/opencode-agent-monitor.git"
+  },
+  "homepage": "https://github.com/kimil61/opencode-agent-monitor#readme",
+  "bugs": {
+    "url": "https://github.com/kimil61/opencode-agent-monitor/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "desktop",
+    "subagents",
+    "monitor"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
   }
 }

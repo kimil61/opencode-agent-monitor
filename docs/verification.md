@@ -14,7 +14,7 @@ The installed Windows executable identified itself as `opencode-rune 2.7.0 (stab
 
 ## Limits
 
-- No new model runs, real-time observation of a live provider job, production-profile approval, or prolonged memory soak. The development agents ran outside OpenCode. Do not treat this as a release candidate.
+- A separate live check used one real general subagent. Desktop development captures showed running and completed states with matching token counts. Production-profile approval and prolonged use remain unverified. Do not treat this as a release candidate.
 - The panel starts with Desktop's known family and loads the root, ancestor chain and children of known parents. **Refresh** also checks previously unseen branches. Discovery stops at 32 ancestors or 64 child-list pages. Totals describe loaded sessions. A partial result, missing counters or missing positive cost produces N/A for the affected aggregate.
 - The API supplies the latest busy and idle times and last outcome. Waiting may be reflected in an ancestor's host status. Cancelled includes interruptions. Failure details are limited to a known HTTP error code. No provider error bodies are retained.
 - The model grouping uses each session's selected model and cumulative usage. It cannot attribute past turns to different models. Reading message bodies to reconstruct billing history is outside the panel's scope. Cost is the host's reported USD estimate and may differ from an invoice.

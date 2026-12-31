@@ -17,17 +17,18 @@ export function monitor(ctx: WindowContext, scheduler: TaskLibrary, redraw: () =
   let selected = ""
   let owner = ""
   let tree: Tree | undefined
-  let records = new Map<string, Agent>()
+  const records = new Map<string, Agent>()
   let epoch = 0
   let connected = server.IsLive()
   let syncing = false
   let refreshJob: TaskHandle | undefined
   let tick: TaskHandle | undefined
   let batch: TaskHandle | undefined
-  let dirty = new Set<string>()
+  const dirty = new Set<string>()
   let partial = false
   let request: TaskHandle | undefined
   const changedDuringFetch = new Set<string>()
+  const updatedUsage = new Set<string>()
 
   function visible() {
     return !!selected && layout.PanelState("monitor", selected) === "visible"
@@ -40,35 +41,35 @@ export function monitor(ctx: WindowContext, scheduler: TaskLibrary, redraw: () =
     tree = undefined
     dirty.clear()
     changedDuringFetch.clear()
+    updatedUsage.clear()
     for (const job of [batch, tick, refreshJob, request]) job?.cancel()
     batch = tick = refreshJob = request = undefined
     syncing = false
     partial = false
   }
 
+  function needsClock() {
+    const running = (a: Agent) => !!a.start && !a.end && ["running", "approval", "input"].includes(a.state)
+    return tree && connected && (running(tree.root) || tree.rows.some(running))
+  }
+
   function rebuild() {
     tree = buildTree(Array.from(records.values()), selected)
     if (!tree) return
     tree.partial = tree.partial || partial
-    const active = (a: Agent) => !!a.start && (a.state === "running" || a.state === "input" || a.state === "approval")
-    if (!tick && connected && (active(tree.root) || tree.rows.some(active))) {
-      tick = scheduler.delay(1, clock)
-    }
+    if (!tick && needsClock()) tick = scheduler.delay(1, clock)
   }
 
   function clock() {
     tick = undefined
     if (!visible()) return stop()
-    if (!tree || !connected) return
-    const running = (a: Agent) => !!a.start && !a.end && ["running", "approval", "input"].includes(a.state)
-    if (running(tree.root) || tree.rows.some(running)) {
+    if (needsClock()) {
       redraw()
       tick = scheduler.delay(1, clock)
     }
   }
 
   function mark(id: string) {
-    if (syncing) changedDuringFetch.add(id)
     dirty.add(id)
     if (batch) return
     batch = scheduler.delay(0.09, () => {
@@ -102,8 +103,11 @@ export function monitor(ctx: WindowContext, scheduler: TaskLibrary, redraw: () =
       return
     }
     const token = ++epoch
+    refreshJob?.cancel()
+    refreshJob = undefined
     request?.cancel()
     changedDuringFetch.clear()
+    updatedUsage.clear()
     syncing = true
     const parents = new Set<string>()
     for (const row of records.values()) if (row.parent) parents.add(row.parent)
@@ -120,11 +124,22 @@ export function monitor(ctx: WindowContext, scheduler: TaskLibrary, redraw: () =
         for (const [id, info] of result.found) {
           const prev = records.get(id)
           if (changedDuringFetch.has(id)) continue
+          if (prev && updatedUsage.has(id)) {
+            info.input = prev.input
+            info.output = prev.output
+            info.total = prev.total
+            info.cost = prev.cost
+          }
           const host = sessions.Get(id, owner)
           if (prev?.state === "failed" && info.state === "failed") info.error = prev.error
           records.set(id, host ? fromHost(host, info) : info)
         }
         partial = result.partial
+        if (deep && !partial) {
+          for (const id of records.keys()) {
+            if (!result.found.has(id) && !changedDuringFetch.has(id)) records.delete(id)
+          }
+        }
       } catch {
         if (token === epoch) partial = true
       } finally {
@@ -132,6 +147,7 @@ export function monitor(ctx: WindowContext, scheduler: TaskLibrary, redraw: () =
           request = undefined
           syncing = false
           changedDuringFetch.clear()
+          updatedUsage.clear()
           rebuild()
           redraw()
         }
@@ -183,15 +199,21 @@ export function monitor(ctx: WindowContext, scheduler: TaskLibrary, redraw: () =
     else if (event.type === "session.deleted") {
       records.delete(id)
     } else if (event.type === "session.usage.updated") {
-      records.set(id, { ...current, ...usage(data) })
+      const update = usage(data)
+      if (update.total === undefined) return
+      if (update.total === current.total && update.input === current.input &&
+          update.output === current.output && update.cost === current.cost) return
+      if (syncing) updatedUsage.add(id)
+      records.set(id, { ...current, ...update })
     } else {
       const state = outcomes[event.type]
       if (!state || (state === "cancelled" && data.reason === "shutdown")) return
-      if (state === current.state && state !== "failed") return
       const error = state === "failed" ? httpError(data.error?.status) : undefined
+      if (state === current.state && (state !== "failed" || current.error === error)) return
       records.set(id, { ...current, state, error, start: state === "running" ? undefined : current.start, end: undefined })
       scheduleRefresh()
     }
+    if (syncing && event.type !== "session.usage.updated") changedDuringFetch.add(id)
     mark(id)
   }
 
@@ -203,19 +225,25 @@ export function monitor(ctx: WindowContext, scheduler: TaskLibrary, redraw: () =
     if (!records.has(s.id)) {
       if (!s.parentId || !records.has(s.parentId)) return
       records.set(s.id, fromHost(s))
+      if (syncing) changedDuringFetch.add(s.id)
       scheduleRefresh()
     }
     mark(s.id)
   }))
   connections.push(server.Connected.Connect(live => {
+    if (connected === live) return
     connected = live
     if (!selected) return
     if (live) scheduleRefresh()
     else {
       epoch++
       request?.cancel()
+      refreshJob?.cancel()
+      tick?.cancel()
+      tick = request = refreshJob = undefined
       syncing = false
       partial = true
+      rebuild()
     }
     redraw()
   }))

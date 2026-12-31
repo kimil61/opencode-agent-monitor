@@ -46,10 +46,12 @@ export default plugin.defineWindow(ctx => {
         if (!tree) return ui.text(t("emptySession"), { pad: 14, color: "text-weak" })
         const key = owner + "/" + tree.root.id
         if (family !== key) { collapsed.clear(); family = key }
-        return renderPanel(view, props, {
+        const version = [key, selected, changed.Version(), syncing, live, props.width, props.height,
+          view.dark, i18n.Locale().id, searchEditor.Version()].join("|")
+        return view.Memo("monitor", version, () => renderPanel(view, props, {
           tree, rows: visibleRows(tree, collapsed, prefs), selected, collapsed, now: clock.Now(),
-          live, syncing, prefs, t, searchEditor, change,
-          refresh: () => feed.refresh(true),
+          live, syncing, prefs, t, searchEditor, change, date: ms => i18n.Date(ms, "monthDayTime"),
+          refresh: () => { feed.refresh(true); redraw() },
           toggle: id => {
             if (collapsed.has(id)) collapsed.delete(id)
             else collapsed.add(id)
@@ -59,7 +61,7 @@ export default plugin.defineWindow(ctx => {
             tabs.Open({ server: owner, sessionId: id })
             layout.OpenPanel("monitor", { sessionId: id })
           },
-        })
+        }))
       } catch {
         return ui.text(t("unavailable"), { pad: 14, color: "status-danger" })
       }

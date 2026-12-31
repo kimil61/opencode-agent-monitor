@@ -16,7 +16,11 @@ const statusStyle: Record<State, { icon: BuiltinIconName; color: SemanticToken }
 function status(state: State, t: Display["t"]): UiNode {
   const style = statusStyle[state]
   return ui.row({ align: "center", gap: 5 }, [
-    ui.icon(style.icon, { size: 13, color: style.color }),
+    state === "approval"
+      ? ui.box({ w: 16, h: 16, center: true, radius: 4, fill: "avatar-orange" }, [
+          ui.icon(style.icon, { size: 12, color: "avatar-text" }),
+        ])
+      : ui.icon(style.icon, { size: 13, color: style.color }),
     ui.text(t("state." + state), { size: 11, weight: "medium", color: style.color, noWrap: true }),
   ])
 }
@@ -30,7 +34,7 @@ function model(agent: Agent, t: Display["t"]): string {
 
 function elapsed(agent: Agent, d: Display): string {
   const active = agent.state === "running" || agent.state === "approval" || agent.state === "input"
-  const end = agent.end ?? (active ? d.now : undefined)
+  const end = agent.end ?? (active && d.live ? d.now : undefined)
   if (agent.start === undefined || end === undefined) return d.t("na")
   const ms = end - agent.start
   if (!Number.isFinite(ms) || ms < 0) return d.t("na")
@@ -64,6 +68,42 @@ function metric(label: string, value: string | number, color: SemanticToken): Ui
   ])
 }
 
+function modelGroups(d: Display): UiNode {
+  // This is a grouping of sessions by their current selection. A session may
+  // have used a different model in an earlier turn.
+  const groups = new Map<string, number | undefined>()
+  for (const a of [d.tree.root, ...d.tree.rows]) {
+    const name = model(a, d.t)
+    const previous = groups.has(name) ? groups.get(name) : 0
+    groups.set(name, addReported(previous, a.total, false))
+  }
+  return ui.col({ gap: 5 }, [
+    ui.text(d.t("models.note"), { size: 11, color: "text-base", wrap: true, w: "full" }),
+    ...Array.from(groups, ([name, count]) => ui.row({ gap: 6, align: "center" }, [
+      ui.text(name, { size: 12, grow: 1, shrink: true, minW: 0, truncate: true, help: name }),
+      ui.text(reported(count, d.t), { size: 12, tabular: true }),
+    ])),
+  ])
+}
+
+function recentTasks(view: View, d: Display): UiNode {
+  const recent = d.tree.rows.filter(row => row.end &&
+    (row.state === "failed" || row.state === "completed" || row.state === "cancelled"))
+    .sort((a, b) => b.end! - a.end!).slice(0, 10)
+  return ui.col({ gap: 6 }, [
+    ui.text(d.t(recent.length ? "history.note" : "history.empty"), { size: 11, wrap: true, w: "full" }),
+    ...recent.map(row => ui.col({
+      key: "recent-" + row.id, gap: 2, role: "button", focusable: true, hover: "surface-hover",
+      label: row.title, onPress: view.Handler(() => d.open(row.id)),
+    }, [
+      ui.text(row.title, { truncate: true, size: 12, help: row.title }),
+      ui.row({ align: "center", gap: 8, wrap: true }, [
+        status(row.state, d.t), ui.text(d.date(row.end!), { size: 11, color: "text-weak" }),
+      ]),
+    ])),
+  ])
+}
+
 function settings(view: View, d: Display, wide: boolean): UiNode {
   const t = d.t
   const options: { value: Preferences["filter"]; label: string }[] = [{ value: "all", label: t("filter.all") }]
@@ -90,6 +130,16 @@ function settings(view: View, d: Display, wide: boolean): UiNode {
         onChange: view.Handler(ev => d.change({ hideDone: ev.checked ?? !d.prefs.hideDone })),
       }),
     ]),
+    ui.checkbox({
+      key: "model-groups", checked: d.prefs.stats, text: t("models.group"),
+      onChange: view.Handler(ev => d.change({ stats: ev.checked ?? !d.prefs.stats })),
+    }),
+    d.prefs.stats && modelGroups(d),
+    ui.checkbox({
+      key: "recent-tasks", checked: !!d.prefs.history, text: t("history.show"),
+      onChange: view.Handler(ev => d.change({ history: ev.checked ?? !d.prefs.history })),
+    }),
+    d.prefs.history && recentTasks(view, d),
   ])
 }
 
@@ -102,18 +152,19 @@ function childRow(view: View, d: Display, row: Row, wide: boolean, revealMatches
   const openLabel = t("action.open") + " · " + name
   const foldLabel = t(collapsed ? "action.expand" : "action.collapse") + " · " + name
 
-  return ui.row({ key: row.id, align: "start", gap: 3, pl: Math.min(row.depth, wide ? 12 : 6) * 9 }, [
+  return ui.row({ key: row.id, align: "start", gap: 3, pl: Math.min(row.depth, wide ? 10 : 5) * 17 }, [
     row.branches > 0 && !revealMatches
       ? ui.iconButton({
         key: "fold", icon: collapsed ? "chevron-right" : "chevron-down", size: "small", mt: 4,
         expanded: !collapsed, label: foldLabel, help: foldLabel, onPress: view.Handler(() => d.toggle(row.id)),
       })
       : ui.box({ w: 24, h: 26, mt: 3, center: true }, [
-        ui.icon("branch-out", { size: 12, color: "icon-weaker" }),
+        ui.icon(row.depth ? "branch-out" : "minus", { size: 13, color: "icon-weak" }),
       ]),
     ui.col({
       key: "open", grow: 1, shrink: true, minW: 0, px: 7, py: 6, gap: 3, radius: 6,
       hover: "surface-hover", press: "surface-press", selected: d.selected === row.id,
+      fill: d.selected === row.id ? "surface-selected" : undefined,
       focusable: true, role: "button", label: openLabel, onPress: view.Handler(() => d.open(row.id)),
     }, [
       ui.row({ gap: 8, align: "center", w: "full" }, [
@@ -125,7 +176,7 @@ function childRow(view: View, d: Display, row: Row, wide: boolean, revealMatches
         status(row.state, t),
         ui.text(duration, { size: 11, tabular: true, color: "text-weak", noWrap: true, help: t("elapsed") }),
       ]),
-      ui.text(modelName, { size: 11, color: "text-weak", truncate: true, help: modelName }),
+      ui.text(modelName, { size: 12, color: "text-base", truncate: true, help: modelName }),
       ui.row({ gap: 9, wrap: true }, [
         ui.text(t("tokens.inShort") + " " + reported(row.input, t), {
           size: 11, color: "text-weak", tabular: true, noWrap: true, help: t("tokens.input"),
@@ -191,7 +242,7 @@ export function renderPanel(view: View, props: PanelProps, d: Display): UiNode {
           ]),
           ui.text(name, { role: "heading", size: wide ? 20 : 17, weight: "semibold", color: "text-strong", truncate: true, help: name }),
           ui.row({ gap: 8, align: "center" }, [
-            ui.text(modelName, { size: 12, color: "text-weak", grow: 1, shrink: true, minW: 0, truncate: true, help: modelName }),
+            ui.text(modelName, { size: 12, color: "text-base", grow: 1, shrink: true, minW: 0, truncate: true, help: modelName }),
             ui.text(elapsed(root, d), { size: 11, color: "text-weak", tabular: true, noWrap: true, help: t("elapsed") }),
           ]),
         ]),

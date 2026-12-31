@@ -17,7 +17,14 @@ export interface Agent {
 }
 export interface Row extends Agent { depth: number; branches: number }
 export interface Tree { root: Agent; rows: Row[]; partial: boolean }
-export interface Preferences { hideDone: boolean; filter: State | "all"; query: string; settings: boolean; stats: boolean }
+export interface Preferences {
+  hideDone: boolean
+  filter: State | "all"
+  query: string
+  settings: boolean
+  stats: boolean
+  history?: boolean
+}
 export interface Display {
   searchEditor?: Editor
   tree: Tree
@@ -29,6 +36,7 @@ export interface Display {
   syncing: boolean
   prefs: Preferences
   t: (key: string) => string
+  date: (ms: number) => string
   refresh: () => void
   open: (id: string) => void
   toggle: (id: string) => void

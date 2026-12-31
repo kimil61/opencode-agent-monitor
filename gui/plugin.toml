@@ -6,3 +6,6 @@ version = "0.1.0-alpha.1"
 contract = "1.22"
 entry = "init.ts"
 capabilities = []
+
+[[stores]]
+name = "hide-done"
